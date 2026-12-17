@@ -133,6 +133,7 @@ type app struct {
 	plSynced        map[int64]bool
 	plSyncedAt      map[int64]time.Time
 	plStale         map[int64]bool
+	touchBarLyrics  *touchBarLyrics
 	refreshingPl    map[int64]bool
 	plGen           map[int64]int
 	plEpoch         int
@@ -653,6 +654,7 @@ func Run() error {
 		a.applyTray()
 		a.syncDesktopLyrics()
 		a.syncTaskbarLyrics()
+		a.syncTouchBarLyrics()
 		if shotHook != nil {
 			shotHook(a)
 		}
@@ -677,6 +679,9 @@ func Run() error {
 		}
 		if a.taskbarLyrics != nil {
 			a.taskbarLyrics.destroy()
+		}
+		if a.touchBarLyrics != nil {
+			a.touchBarLyrics.close()
 		}
 		a.settings.Volume = a.volume
 		a.settings.save()

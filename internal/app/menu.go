@@ -37,6 +37,29 @@ func (a *app) setMenu() {
 		)
 	}
 	appMenu = append(appMenu, &mygo.MenuItem{Role: mygo.RoleQuit, Label: "退出" + name})
+	controlMenu := []*mygo.MenuItem{
+		{Label: "播放/暂停", Click: run(func() { a.pl.TogglePlay() })},
+		{Label: "下一首", Accelerator: "CmdOrCtrl+Right", Click: run(func() { a.pl.Next() })},
+		{Label: "上一首", Accelerator: "CmdOrCtrl+Left", Click: run(func() { a.pl.Prev() })},
+		mygo.Separator(),
+		{Label: "喜欢/取消喜欢", Accelerator: "CmdOrCtrl+D", Click: run(a.likeCurrent)},
+		mygo.Separator(),
+		{Label: "随机播放", Click: run(func() { a.pl.ToggleShuffle() })},
+		{Label: "切换循环模式", Click: run(func() { a.pl.CycleRepeat() })},
+		mygo.Separator(),
+		{Label: "正在播放", Accelerator: "CmdOrCtrl+L", Click: func(*mygo.MenuItem, *mygo.Window) {
+			a.showMain()
+			a.setNowPlaying(!a.nowPlaying && a.pl.Current() != nil)
+		}},
+	}
+	// The Touch Bar bar is a system-modal surface, so a bar the system dropped
+	// needs an entry point that does not depend on it still being on screen.
+	if runtime.GOOS == "darwin" {
+		controlMenu = append(controlMenu,
+			mygo.Separator(),
+			&mygo.MenuItem{Label: "显示/隐藏 Touch Bar 歌词", Click: run(a.toggleTouchBarLyrics)},
+		)
+	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Label: name, Submenu: appMenu},
 		{Label: "文件", Submenu: []*mygo.MenuItem{
@@ -55,21 +78,7 @@ func (a *app) setMenu() {
 			{Role: mygo.RolePaste, Label: "粘贴"},
 			{Role: mygo.RoleSelectAll, Label: "全选"},
 		}},
-		{Label: "控制", Submenu: []*mygo.MenuItem{
-			{Label: "播放/暂停", Click: run(func() { a.pl.TogglePlay() })},
-			{Label: "下一首", Accelerator: "CmdOrCtrl+Right", Click: run(func() { a.pl.Next() })},
-			{Label: "上一首", Accelerator: "CmdOrCtrl+Left", Click: run(func() { a.pl.Prev() })},
-			mygo.Separator(),
-			{Label: "喜欢/取消喜欢", Accelerator: "CmdOrCtrl+D", Click: run(a.likeCurrent)},
-			mygo.Separator(),
-			{Label: "随机播放", Click: run(func() { a.pl.ToggleShuffle() })},
-			{Label: "切换循环模式", Click: run(func() { a.pl.CycleRepeat() })},
-			mygo.Separator(),
-			{Label: "正在播放", Accelerator: "CmdOrCtrl+L", Click: func(*mygo.MenuItem, *mygo.Window) {
-				a.showMain()
-				a.setNowPlaying(!a.nowPlaying && a.pl.Current() != nil)
-			}},
-		}},
+		{Label: "控制", Submenu: controlMenu},
 		{Label: "窗口", Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleMinimize, Label: "最小化"},
 			{Role: mygo.RoleZoom, Label: "缩放"},

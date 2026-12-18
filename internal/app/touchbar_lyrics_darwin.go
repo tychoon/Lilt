@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -13,6 +14,8 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 	"github.com/egoist/mygo"
+
+	"lilt/internal/qqmusic"
 )
 
 // The Touch Bar has a single system-wide surface, so lyrics are published
@@ -534,23 +537,54 @@ func (t *touchBarLyrics) setText(text string) {
 	}
 }
 
-// lyricLine returns the single line shown on the bar: the current lyric, or
-// the track title before lyrics resolve. The player owns its own locking, so
-// this is safe from the UI thread.
+// lyricLine returns the single line shown on the bar: the current lyric, or,
+// when there is no lyric to sing — QQ's instrumental placeholder, an empty
+// lyric, or the intro before the first line — "title - artist". The player
+// owns its own locking, so this is safe from the UI thread.
 func (t *touchBarLyrics) lyricLine() (text string, playing bool) {
 	pl := t.a.pl
 	if pl == nil {
 		return "", false
 	}
 	lines, loaded := pl.Lyrics()
+	playing = pl.Playing()
+	// Instrumental tracks keep only QQ's placeholder and others may return no
+	// lyric at all. Naming the track here keeps the bar off lyricAt's notices
+	// and off the index test below, which a missing lyric would also satisfy.
+	if loaded && (pl.Instrumental() || len(lines) == 0) {
+		if tr := pl.Current(); tr != nil {
+			return trackLine(tr), playing
+		}
+		return "", playing
+	}
 	content := lyricAt(lines, loaded, pl.Position(), false, false)
 	text = content.text
 	if text == "" || content.index < 0 {
 		if tr := pl.Current(); tr != nil {
-			text = tr.Name
+			text = trackLine(tr)
 		}
 	}
-	return text, pl.Playing()
+	return text, playing
+}
+
+// trackLine renders "title - artist" for a track with no lyric to show,
+// joining multiple credited artists the same way the rest of the UI does.
+func trackLine(tr *qqmusic.Track) string {
+	title := strings.TrimSpace(tr.Name)
+	names := make([]string, 0, len(tr.Artists))
+	for _, ar := range tr.Artists {
+		if name := strings.TrimSpace(ar.Name); name != "" {
+			names = append(names, name)
+		}
+	}
+	artist := strings.Join(names, ", ")
+	switch {
+	case title == "":
+		return artist
+	case artist == "":
+		return title
+	}
+	return title + " - " + artist
 }
 
 func (t *touchBarLyrics) serve() {
